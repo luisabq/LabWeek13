@@ -11,7 +11,25 @@ public class PlayFabAnalytics : MonoBehaviour {
     private bool loggedIn;
     private string queuedCity;
 
+    void OnEnable() {
+        if (controller == null) {
+            Debug.LogError("PlayFab analytics requires a SceneWeatherController reference.");
+            return;
+        }
+
+        controller.CityChanged += LogCity;
+    }
+
+    void OnDisable() {
+        if (controller != null) controller.CityChanged -= LogCity;
+    }
+
     void Start() {
+        if (string.IsNullOrWhiteSpace(titleId) || titleId == "PASTE_TITLE_ID") {
+            Debug.LogError("Set the PlayFab Title ID in the Inspector before starting analytics.");
+            return;
+        }
+
         // A custom ID keeps this simple for the lab while still giving each device a player record.
         PlayFabSettings.staticSettings.TitleId = titleId;
         var request = new LoginWithCustomIDRequest {
@@ -19,16 +37,17 @@ public class PlayFabAnalytics : MonoBehaviour {
             CreateAccount = true
         };
         PlayFabClientAPI.LoginWithCustomID(request, OnLogin, err => Debug.LogError(err.GenerateErrorReport()));
-        if (controller != null) controller.CityChanged += LogCity;
     }
-
-    void OnDestroy() { if (controller != null) controller.CityChanged -= LogCity; }
 
     void OnLogin(LoginResult result) {
         Debug.Log("PlayFab login OK: " + result.PlayFabId);
         loggedIn = true;
         // The first selection may happen before login finishes, so send it now.
-        if (queuedCity != null) LogCity(queuedCity);
+        if (!string.IsNullOrEmpty(queuedCity)) {
+            string city = queuedCity;
+            queuedCity = null;
+            LogCity(city);
+        }
     }
 
     // Called every time the player picks a city
